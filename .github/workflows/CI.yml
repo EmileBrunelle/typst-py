@@ -120,16 +120,13 @@ jobs:
         platform:
           - runner: windows-latest
             target: x64
-            python-arch: x64
           - runner: windows-11-arm
             target: aarch64
-            python-arch: arm64
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-python@v4
         with:
           python-version: "3.14"
-          architecture: ${{ matrix.platform.python-arch }}
       - uses: dtolnay/rust-toolchain@stable
       - name: Build wheels
         uses: PyO3/maturin-action@v1
@@ -236,3 +233,24 @@ jobs:
         with:
           command: upload
           args: --skip-existing *
+
+  # fork-only check, not part of the PR
+  windows-arm64-smoke:
+    runs-on: windows-11-arm
+    needs: [windows]
+    steps:
+      - uses: actions/setup-python@v4
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: wheels-windows-aarch64
+          path: dist
+      - name: Install and compile
+        shell: bash
+        run: |
+          ls dist
+          python -c "import platform, sys; print(platform.machine(), sys.version); assert platform.machine() == \"ARM64\""
+          python -m pip install --no-index --find-links dist typst
+          printf 'Hello from = ARM64\n' > hello.typ
+          python -c "import typst; pdf = typst.compile('hello.typ'); assert pdf.startswith(b'%PDF'); print('PDF bytes', len(pdf)); print(typst.Compiler('hello.typ').query('heading'))"
